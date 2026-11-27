@@ -14,7 +14,31 @@ local function key(cand)
 	return cand.label or cand.rel
 end
 
---- Rank `cands` against `query`, returning at most `max` `{ cand, positions }`.
+--- `positions` from |matchfuzzypos()| as byte offsets into `text`.
+---
+--- matchfuzzypos counts characters (a composing mark folded into its base,
+--- as |byteidx()| counts them), while everything that draws a match works in
+--- bytes. Every byte of a matched character is listed, so a run of matches
+--- stays contiguous and a multibyte character is highlighted whole. ASCII
+--- text, where the two agree, is passed through untouched.
+local function to_bytes(text, positions)
+	if not text:find("[\128-\255]") then
+		return positions
+	end
+	local out = {}
+	for _, col in ipairs(positions) do
+		local from, to = vim.fn.byteidx(text, col), vim.fn.byteidx(text, col + 1)
+		if from >= 0 then
+			for b = from, (to >= 0 and to or #text) - 1 do
+				out[#out + 1] = b
+			end
+		end
+	end
+	return out
+end
+
+--- Rank `cands` against `query`, returning at most `max` `{ cand, positions }`
+--- with `positions` as byte offsets into the candidate's matched text.
 function M.fuzzy(query, cands, max)
 	local out = {}
 	if query == "" then
@@ -37,7 +61,7 @@ function M.fuzzy(query, cands, max)
 	for i = 1, math.min(max, #matches) do
 		local cand = by_key[matches[i]]
 		if cand then
-			out[#out + 1] = { cand = cand, positions = positions[i] or {} }
+			out[#out + 1] = { cand = cand, positions = to_bytes(matches[i], positions[i] or {}) }
 		end
 	end
 	return out
