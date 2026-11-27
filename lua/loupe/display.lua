@@ -1,9 +1,13 @@
 --- Row content: what a candidate contributes to a drawn line.
 ---
 --- The drawer owns geometry (padding, truncation, alignment); this module owns
---- what a row *says*. A row is an icon, a dimmed parent directory, the name
---- itself, and a right-hand column of dim metadata chunks (git status,
---- filetype, buffer flags).
+--- what a row *says*. A row is an icon, the path, and a right-hand column of
+--- dim metadata chunks (git status, filetype, buffer flags).
+---
+--- The path's emphasis follows the query rather than its shape: the name is
+--- always at full strength, and each parent directory is dimmed unless the
+--- query matched inside it. With nothing typed only the name stands out; type
+--- a directory's name and that directory comes up to meet it.
 ---
 --- Keeping the left text byte-identical to the string the matcher ranked
 --- (`cand.label or cand.rel`) matters: match positions are byte offsets into
@@ -36,6 +40,39 @@ local function split_path(text)
 	return dir, name
 end
 
+--- `dir` as `{ text, hl }` chunks: each segment (its slash included) is
+--- `LoupeDirMatch` when a match position lands in it and `LoupeDir` when not.
+--- Neighbours sharing a highlight are merged, so an unmatched run of
+--- directories stays one chunk and the drawer's truncation sees no more
+--- pieces than it must.
+local function dir_chunks(dir, positions)
+	local hit = {}
+	for _, col in ipairs(positions or {}) do
+		hit[col] = true
+	end
+	local out, at = {}, 0
+	for seg in dir:gmatch("[^/]*/") do
+		local group = "LoupeDir"
+		for col = at, at + #seg - 2 do
+			if hit[col] then
+				group = "LoupeDirMatch"
+				break
+			end
+		end
+		local last = out[#out]
+		if last and last[2] == group then
+			last[1] = last[1] .. seg
+		else
+			out[#out + 1] = { seg, group }
+		end
+		at = at + #seg
+	end
+	if #out == 0 then
+		out[1] = { "", "LoupeDir" }
+	end
+	return out
+end
+
 --- Right-hand chunks for a candidate: `{ text, hl_group }` pairs, left to
 --- right. Nothing here is load-bearing, so every chunk is optional.
 local function meta(cand, ctx)
@@ -58,7 +95,8 @@ local function meta(cand, ctx)
 	return out
 end
 
---- Parts of the row for `cand`. `ctx` is `{ git, icons }`.
+--- Parts of the row for `cand`. `ctx` is `{ git, icons, positions }`, where
+--- `positions` are the matcher's offsets into the left text.
 ---
 --- `left` and `meta` are lists of `{ text, highlight }` chunks; `match_len`
 --- is how many bytes from the start of the left text the matcher's positions
@@ -93,10 +131,12 @@ function M.row(cand, ctx)
 	if cand.dir and not name:match("/$") then
 		name = name .. "/"
 	end
+	local left = dir_chunks(dir, ctx.positions)
+	left[#left + 1] = { name }
 	return {
 		icon = icon,
 		icon_hl = icon_hl,
-		left = { { dir, "LoupeDir" }, { name } },
+		left = left,
 		meta = meta(cand, ctx),
 		match_len = #dir + #name,
 	}

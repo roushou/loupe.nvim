@@ -111,7 +111,15 @@ local function select_highlights(bar)
 end
 
 local function define_highlights()
-	vim.api.nvim_set_hl(0, "LoupeMatch", { link = "Search", default = true })
+	-- a match is marked by colour and weight, never a ground: a block behind
+	-- every matched letter breaks a word into confetti, where a coloured run
+	-- still reads as the word it is part of
+	local special = resolve("Special").fg
+	vim.api.nvim_set_hl(
+		0,
+		"LoupeMatch",
+		special and { fg = special, bold = true, default = true } or { link = "Special", default = true }
+	)
 	vim.api.nvim_set_hl(0, "LoupePrompt", { link = "Title", default = true })
 	vim.api.nvim_set_hl(0, "LoupePromptCaret", { link = "LoupePrompt", default = true })
 	vim.api.nvim_set_hl(0, "LoupeCursor", { blend = 100, nocombine = true })
@@ -128,7 +136,18 @@ local function define_highlights()
 	vim.api.nvim_set_hl(0, "LoupeGitRename", { link = "DiagnosticInfo", default = true })
 	-- chrome
 	vim.api.nvim_set_hl(0, "LoupeSelection", { link = "Visual", default = true })
-	vim.api.nvim_set_hl(0, "LoupeDir", { link = "Comment", default = true })
+	-- a directory recedes by being the body text pulled towards the ground,
+	-- not by borrowing Comment, which is built to be skipped: a directory is
+	-- still something the query can be aimed at. One the query matched in
+	-- comes back to full strength.
+	local normal = resolve("Normal")
+	if normal.fg and normal.bg then
+		vim.api.nvim_set_hl(0, "LoupeDir", { fg = mute(normal.fg, normal.bg, 0.4), default = true })
+		vim.api.nvim_set_hl(0, "LoupeDirMatch", { fg = normal.fg, default = true })
+	else
+		vim.api.nvim_set_hl(0, "LoupeDir", { link = "Comment", default = true })
+		vim.api.nvim_set_hl(0, "LoupeDirMatch", { default = true })
+	end
 	vim.api.nvim_set_hl(0, "LoupeMeta", { link = "LineNr", default = true })
 	vim.api.nvim_set_hl(0, "LoupeMetaFlag", { link = "DiagnosticWarn", default = true })
 	vim.api.nvim_set_hl(0, "LoupeGhost", { link = "Comment", default = true })
@@ -441,7 +460,11 @@ local META_SHARE = 0.4
 --- its highlight spans.
 local function match_line(session, cfg, item, width, selected)
 	local cand = item.cand
-	local parts = display.row(cand, { git = cfg.git and session.git or nil, icons = cfg.icons })
+	local parts = display.row(cand, {
+		git = cfg.git and session.git or nil,
+		icons = cfg.icons,
+		positions = item.positions,
+	})
 
 	local inner = math.max(1, width - PAD * 2)
 	local meta_text = {}
@@ -494,10 +517,23 @@ local function match_line(session, cfg, item, width, selected)
 			spans[#spans + 1] = { at + range[1], at + math.min(range[2], shown), range[3], 200 }
 		end
 	end
+	-- consecutive matched letters become one span, so a run reads as a word
+	local limit = math.min(shown, parts.match_len)
+	local from, to
 	for _, col in ipairs(item.positions) do
-		if col < math.min(shown, parts.match_len) then
-			spans[#spans + 1] = { at + col, at + col + 1, "LoupeMatch", 200 }
+		if col < limit then
+			if to and col == to then
+				to = col + 1
+			else
+				if from then
+					spans[#spans + 1] = { at + from, at + to, "LoupeMatch", 200 }
+				end
+				from, to = col, col + 1
+			end
 		end
+	end
+	if from then
+		spans[#spans + 1] = { at + from, at + to, "LoupeMatch", 200 }
 	end
 	if right ~= "" then
 		local col = right_start

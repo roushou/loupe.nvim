@@ -199,8 +199,9 @@ so a colourscheme applies without configuration. Override any of them:
 <
 
   LoupeSelection      Visual              the selected row
-  LoupeMatch          Search              matched characters
-  LoupeDir            Comment             a path's parent directory
+  LoupeMatch          bold Special fg     matched characters
+  LoupeDir            muted Normal fg     a directory the query did not match in
+  LoupeDirMatch       Normal fg           a directory the query matched in
   LoupeMeta           LineNr              the right-hand metadata column
   LoupeMetaFlag       DiagnosticWarn      the modified-buffer marker
   LoupeTab            computed            an inactive source tab

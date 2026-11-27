@@ -20,6 +20,27 @@ h.test("row dims the parent directory and keeps the name", function()
 	h.eq(row.match_len, #"lua/loupe/init.lua", "the whole path must stay matchable")
 end)
 
+h.test("row lifts each directory the query matched in", function()
+	-- "lua/loupe/util/hl.lua": a hit in "loupe" (offset 4) and in the name
+	local row = display.row({ rel = "lua/loupe/util/hl.lua" }, { positions = { 4, 15 } })
+	h.eq(left(row), {
+		{ "lua/", "LoupeDir" },
+		{ "loupe/", "LoupeDirMatch" },
+		{ "util/", "LoupeDir" },
+		{ "hl.lua" },
+	})
+end)
+
+h.test("row keeps unmatched neighbouring directories in one chunk", function()
+	local row = display.row({ rel = "a/b/c/d.lua" }, { positions = { 6 } })
+	h.eq(left(row), { { "a/b/c/", "LoupeDir" }, { "d.lua" } })
+end)
+
+h.test("a match on a slash does not lift its directory", function()
+	local row = display.row({ rel = "a/b.lua" }, { positions = { 1 } })
+	h.eq(left(row), { { "a/", "LoupeDir" }, { "b.lua" } })
+end)
+
 h.test("row leaves a bare filename undivided", function()
 	h.eq(left(display.row({ rel = "README.md" }, {})), { { "", "LoupeDir" }, { "README.md" } })
 end)

@@ -125,8 +125,9 @@ vim.api.nvim_set_hl(0, "LoupeSelection", { link = "CursorLine" })
 | Group | Default | Used for |
 | --- | --- | --- |
 | `LoupeSelection` | `Visual` | the selected row |
-| `LoupeMatch` | `Search` | matched characters |
-| `LoupeDir` | `Comment` | the parent directory of a path |
+| `LoupeMatch` | bold `Special` fg | matched characters |
+| `LoupeDir` | `Normal` fg, muted | a parent directory the query did not match in |
+| `LoupeDirMatch` | `Normal` fg | a parent directory the query matched in |
 | `LoupeMeta` | `LineNr` | the right-hand metadata column |
 | `LoupeMetaFlag` | `DiagnosticWarn` | the modified-buffer marker |
 | `LoupeTab` / `LoupeTabActive` | computed / `Title` | source tabs |

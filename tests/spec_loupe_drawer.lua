@@ -162,10 +162,23 @@ h.test("render highlights matched characters at the right columns", function()
 		end
 	end
 	table.sort(cols)
-	h.eq(#cols, 2, "expected one highlight per matched character")
+	h.eq(#cols, 2, "expected one highlight per separate match")
 	local line = render({ matches = { item }, candidates = {}, query = "df", caret = 2 })[2]
 	h.eq(line:sub(cols[1] + 1, cols[1] + 1), "d", "first match is off: " .. line)
 	h.eq(line:sub(cols[2] + 1, cols[2] + 1), "f", "second match is off: " .. line)
+end)
+
+h.test("render draws a run of matched characters as one span", function()
+	local item = { cand = { rel = "dir/file.lua", abs = "/p/x" }, positions = { 4, 5, 6, 10 } }
+	local lines, marks = render({ matches = { item }, candidates = {}, query = "filu", caret = 4 })
+	local runs = {}
+	for _, m in ipairs(marks) do
+		if m[4].hl_group == "LoupeMatch" then
+			runs[#runs + 1] = lines[2]:sub(m[3] + 1, m[4].end_col)
+		end
+	end
+	table.sort(runs)
+	h.eq(runs, { "fil", "u" })
 end)
 
 h.test("render dims the parent directory of a path row", function()
